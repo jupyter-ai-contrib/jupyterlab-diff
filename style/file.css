@@ -1,0 +1,19 @@
+/*
+ * File diff
+ */
+
+@import url('diff.css');
+
+.jp-FileDiff {
+  height: 100%;
+  overflow: auto;
+  background: var(--jp-layout-color0);
+}
+
+/*
+ * The focus shows where the keyboard scrolls.
+ */
+.jp-FileDiff:focus-visible {
+  outline: 1px solid var(--jp-brand-color1);
+  outline-offset: -1px;
+}

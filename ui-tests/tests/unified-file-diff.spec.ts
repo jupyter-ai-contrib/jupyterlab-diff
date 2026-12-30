@@ -66,6 +66,15 @@ test.describe('Unified File Diff Extension', () => {
     await expect(rejectButton).toBeVisible();
   });
 
+  test('should mark the file as modified', async ({ page }) => {
+    const tab = page.activity.getTabLocator(DEFAULT_NAME);
+    await expect(tab).not.toHaveClass(/jp-mod-dirty/);
+
+    await setupFileWithUnifiedDiff(page, 'x = 1', 'x = 2');
+
+    await expect(tab).toHaveClass(/jp-mod-dirty/);
+  });
+
   test('should accept all changes when accept button is clicked', async ({
     page
   }) => {

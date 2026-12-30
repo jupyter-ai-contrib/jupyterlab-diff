@@ -51,6 +51,23 @@ export function createMergeExtension(
 }
 
 /**
+ * Convert the line endings of a source to `\n`, as JupyterLab does when it
+ * opens a file. An editor counts each line ending as one character, so `\r\n`
+ * in the document would shift edits to the wrong place.
+ */
+export function normalizeLineEndings(source: string): string {
+  return source.replace(/\r\n?/g, '\n');
+}
+
+/**
+ * Replace the source of a document and mark it as modified. In JupyterLab 4.6
+ * and later, `setSource` does not mark a file as modified.
+ */
+export function replaceSource(sharedModel: ISharedText, source: string): void {
+  sharedModel.updateSource(0, sharedModel.getSource().length, source);
+}
+
+/**
  * Check if all chunks have been resolved
  */
 export function hasRemainingChunks(editorView: EditorView): boolean {
@@ -147,6 +164,6 @@ export function applyDiff(options: IApplyDiffOptions): void {
     effects.push(compartment.reconfigure(bundledExtensions));
   }
 
-  sharedModel.setSource(newSource);
+  replaceSource(sharedModel, newSource);
   editorView.dispatch({ effects });
 }

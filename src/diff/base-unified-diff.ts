@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { Compartment } from '@codemirror/state';
 import { TranslationBundle } from '@jupyterlab/translation';
 import { ToolbarButton } from '@jupyterlab/ui-components';
-import { applyDiff } from './utils';
+import { applyDiff, normalizeLineEndings, replaceSource } from './utils';
 import type { ISharedText } from '@jupyter/ydoc';
 
 /**
@@ -50,8 +50,8 @@ export abstract class BaseUnifiedDiffManager {
    */
   constructor(options: IBaseUnifiedDiffOptions) {
     this.editor = options.editor;
-    this._originalSource = options.originalSource;
-    this._newSource = options.newSource;
+    this._originalSource = normalizeLineEndings(options.originalSource);
+    this._newSource = normalizeLineEndings(options.newSource);
     this.trans = options.trans;
     this.showActionButtons = options.showActionButtons ?? true;
     this.allowInlineDiffs = options.allowInlineDiffs ?? false;
@@ -149,8 +149,7 @@ export abstract class BaseUnifiedDiffManager {
    * Reject all changes
    */
   public rejectAll(): void {
-    const sharedModel = this.getSharedModel();
-    sharedModel.setSource(this.originalSource);
+    replaceSource(this.getSharedModel(), this.originalSource);
     this.deactivate();
   }
 
