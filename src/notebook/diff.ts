@@ -341,9 +341,24 @@ function toKeys(
  */
 function outputsText(key: ICellKey): string {
   if (key.outputs === undefined) {
-    key.outputs = JSON.stringify(comparableOutputs(key.cell));
+    key.outputs = JSON.stringify(comparableOutputs(key.cell), sortKeys);
   }
   return key.outputs;
+}
+
+/**
+ * A `JSON.stringify` replacer that sorts the keys of objects, so that the text
+ * does not depend on their order.
+ */
+function sortKeys(key: string, value: unknown): unknown {
+  if (!isObject(value)) {
+    return value;
+  }
+  const sorted: { [key: string]: unknown } = {};
+  for (const name of Object.keys(value).sort()) {
+    sorted[name] = value[name];
+  }
+  return sorted;
 }
 
 /**
@@ -745,7 +760,10 @@ function changedKeys(a: unknown, b: unknown): string[] {
   const first = isObject(a) ? a : {};
   const second = isObject(b) ? b : {};
   const keys = new Set([...Object.keys(first), ...Object.keys(second)]);
-  return [...keys].filter(key => !deepEqual(first[key], second[key]));
+  // A missing key is not the same as a key with a null value.
+  return [...keys].filter(
+    key => key in first !== key in second || !deepEqual(first[key], second[key])
+  );
 }
 
 /**

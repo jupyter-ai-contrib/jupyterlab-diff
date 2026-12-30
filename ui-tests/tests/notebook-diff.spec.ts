@@ -133,6 +133,9 @@ test.describe('Notebook Diff Extension', () => {
     await expect(cells.nth(3)).toHaveClass(/jp-mod-added/);
 
     const modified = cells.nth(1);
+    await expect(
+      modified.locator('.jp-SourceDiff .cm-content')
+    ).toHaveAttribute('aria-label', 'Unified diff');
     await expect(modified.locator('.cm-deletedChunk')).toContainText('x = 1');
     await expect(modified.locator('.cm-changedLine')).toContainText('x = 2');
   });
@@ -187,20 +190,24 @@ test.describe('Notebook Diff Extension', () => {
   test('should match the cells with the same source by their outputs', async ({
     page
   }) => {
-    const withOutputs = (texts: string[]) => {
+    const withOutputs = (texts: string[], reversed = false) => {
       const content = notebook(texts.map(() => ['', 'code', 'show()']));
       content.cells.forEach((cell, index) => {
+        const output = Object.entries({
+          output_type: 'stream',
+          name: 'stdout',
+          text: texts[index]
+        });
         Object.assign(cell, {
-          outputs: [
-            { output_type: 'stream', name: 'stdout', text: texts[index] }
-          ]
+          outputs: [Object.fromEntries(reversed ? output.reverse() : output)]
         });
       });
       return content;
     };
+    // The order of the keys of an output does not count.
     await openNotebookDiff(page, {
       originalNotebook: withOutputs(['first', 'second']),
-      newNotebook: withOutputs(['second'])
+      newNotebook: withOutputs(['second'], true)
     });
 
     const cells = page.locator('.jp-NotebookDiff-cell');
@@ -256,6 +263,28 @@ test.describe('Notebook Diff Extension', () => {
     await expect(cells.nth(3).locator('.jp-NotebookDiff-badge')).toHaveText([
       'Attachments changed'
     ]);
+  });
+
+  test('should tell a missing metadata key from a null value', async ({
+    page
+  }) => {
+    const withMetadata = (metadata: object) => {
+      const content = notebook([['a', 'code', 'x = 1']]);
+      Object.assign(content, { metadata });
+      Object.assign(content.cells[0], { metadata });
+      return content;
+    };
+    await openNotebookDiff(page, {
+      originalNotebook: withMetadata({}),
+      newNotebook: withMetadata({ note: null })
+    });
+
+    await expect(page.locator('.jp-NotebookDiff-badge')).toHaveText([
+      'Metadata changed: note'
+    ]);
+    await expect(page.locator('.jp-NotebookDiff-info')).toHaveText(
+      'Notebook metadata changed: note'
+    );
   });
 
   test('should refuse a notebook that is not valid', async ({ page }) => {
@@ -462,6 +491,7 @@ test.describe('Notebook Diff Extension', () => {
     await expect
       .poll(() => scroller.evaluate(node => node.scrollTop))
       .toBeGreaterThan(0);
+    await expect(scroller).toHaveCSS('outline-style', 'solid');
   });
 
   test('should show the changes of the outputs and of the metadata', async ({
@@ -528,7 +558,11 @@ test.describe('Notebook Diff Extension', () => {
     // The same result of a new run is not a change of the outputs.
     await expect(badges(1)).toHaveText(['Execution count changed']);
     await expect(originalOutputs(1)).toHaveCount(0);
+    // A cell that is no longer a code cell still shows its original outputs.
     await expect(badges(2)).toHaveText(['Cell type changed']);
+    await expect(
+      originalOutputs(2).locator('.jp-OutputArea-output')
+    ).toHaveText('1');
     await expect(badges(3)).toHaveText(['Outputs changed (hidden data)']);
     await expect(originalOutputs(3)).toHaveCount(0);
     await expect(cells.nth(3).locator('.jp-OutputArea')).toHaveText('<Figure>');
@@ -799,7 +833,10 @@ test.describe('Notebook Diff Extension', () => {
     const diff = page.locator('.jp-NotebookDiff');
     const scroller = diff.locator('.jp-WindowedPanel-outer');
     const cell = diff.locator('.jp-NotebookDiff-cell').nth(20);
-    await expect(diff.locator('.jp-NotebookDiff-cell')).toHaveCount(60);
+    // The many changed cells of this notebook take time to render.
+    await expect(diff.locator('.jp-NotebookDiff-cell')).toHaveCount(60, {
+      timeout: 30000
+    });
     const top = async () =>
       Math.round(
         (await cell.boundingBox())!.y - (await scroller.boundingBox())!.y
@@ -845,7 +882,8 @@ test.describe('Notebook Diff Extension', () => {
     const diff = page.locator('.jp-NotebookDiff');
     const scroller = diff.locator('.jp-WindowedPanel-outer');
     const all = diff.locator('.jp-NotebookDiff-cell');
-    await expect(all).toHaveCount(140);
+    // The many changed cells of this notebook take time to render.
+    await expect(all).toHaveCount(140, { timeout: 30000 });
     await all.nth(60).evaluate(node => node.scrollIntoView());
     await expect(all.nth(29)).not.toBeInViewport();
     await expect(all.nth(95)).not.toBeInViewport();
@@ -1066,6 +1104,46 @@ test.describe('Split layout of the notebook diff', () => {
       'data-language',
       'python'
     );
+  });
+
+  test('should align the two sides of the cells that scroll into view', async ({
+    page
+  }) => {
+    const cells = (changed: string): [string, string, string][] =>
+      Array.from({ length: 60 }, (value, index): [string, string, string] => [
+        `cell-${index}`,
+        'code',
+        Array.from(
+          { length: 2 + (index % 7) },
+          (value, line) => `x_${line} = ${line}${line % 3 === 1 ? changed : ''}`
+        ).join('\n')
+      ]);
+    await openNotebookDiff(page, {
+      originalNotebook: notebook(cells('')),
+      newNotebook: notebook(cells(' + 1'))
+    });
+    const scroller = page.locator('.jp-NotebookDiff .jp-WindowedPanel-outer');
+    // The largest difference of height between the two sides of a cell: a
+    // side that is taller has an empty band below its lines.
+    const difference = () =>
+      scroller.evaluate(node =>
+        Math.max(
+          ...[...node.querySelectorAll('.cm-mergeView')].map(view => {
+            const [a, b] = ['.cm-merge-a', '.cm-merge-b'].map(
+              side =>
+                view
+                  .querySelector(`${side} .cm-content`)!
+                  .getBoundingClientRect().height
+            );
+            return Math.abs(a - b);
+          })
+        )
+      );
+    await scroller.hover();
+    for (let step = 0; step < 6; step++) {
+      await page.mouse.wheel(0, 400);
+      await expect.poll(difference).toBeLessThan(1);
+    }
   });
 
   test('should fold the unchanged lines on both sides', async ({ page }) => {

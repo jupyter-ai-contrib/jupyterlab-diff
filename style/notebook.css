@@ -21,11 +21,14 @@
 }
 
 /*
- * Focus is only used to scroll the notebook with the keyboard.
+ * The focus shows where the keyboard scrolls. The notebook moves the focus of
+ * its scroll container to a cell.
  */
-.jp-NotebookDiff:focus,
-.jp-NotebookDiff .jp-WindowedPanel-outer:focus {
-  outline: none;
+.jp-NotebookDiff:focus-visible,
+.jp-NotebookDiff .jp-WindowedPanel-outer:focus-visible,
+.jp-NotebookDiff .jp-WindowedPanel-outer:has(.jp-Cell:focus-visible) {
+  outline: 1px solid var(--jp-brand-color1);
+  outline-offset: -1px;
 }
 
 /*

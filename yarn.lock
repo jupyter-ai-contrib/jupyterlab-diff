@@ -247,16 +247,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@codemirror/merge@npm:^6.11.0":
-  version: 6.11.0
-  resolution: "@codemirror/merge@npm:6.11.0"
+"@codemirror/merge@npm:^6.13.0":
+  version: 6.13.0
+  resolution: "@codemirror/merge@npm:6.13.0"
   dependencies:
     "@codemirror/language": ^6.0.0
     "@codemirror/state": ^6.0.0
     "@codemirror/view": ^6.17.0
     "@lezer/highlight": ^1.0.0
     style-mod: ^4.1.0
-  checksum: b095c03cf7a7dc00f9d2d938f521ae23d714abd601a9cfba31bf4b039cab7c097f61ee71629763b0dd0b75d3a65d0fd12b84e5898fb3eae6d75217fbedcf9af8
+  checksum: a3295e38a7ef44dd9014877322ea75c9f1b16725e3759d3ab2dedb6b6724e3fec0d0a5436d75a4730befd5f8cfe5b15a62a4e39b918206551ed26ab0c490c957
   languageName: node
   linkType: hard
 
@@ -3424,7 +3424,7 @@ __metadata:
   resolution: "jupyterlab-diff@workspace:."
   dependencies:
     "@codemirror/lang-python": ^6.2.1
-    "@codemirror/merge": ^6.11.0
+    "@codemirror/merge": ^6.13.0
     "@codemirror/state": ^6.0.0
     "@codemirror/view": ^6.38.2
     "@jupyter/builder": ^1.2.0

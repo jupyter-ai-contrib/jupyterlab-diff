@@ -544,7 +544,7 @@ export class NotebookDiffWidget extends Widget {
       sourceDiff.disposed.connect(() => this._sourceDiffs.delete(sourceDiff));
     }
 
-    if (showOutputsDiff && cell instanceof CodeCell) {
+    if (showOutputsDiff) {
       cell.addClass(OUTPUTS_CHANGED_CLASS);
       const outputs = (originalCell.outputs ?? []) as nbformat.IOutput[];
       if (outputs.length > 0) {
@@ -673,15 +673,15 @@ export class NotebookDiffWidget extends Widget {
   }
 
   /**
-   * Show the original outputs of a code cell above its new outputs.
+   * Show the original outputs of a cell above its new outputs. A cell that is
+   * no longer a code cell has no outputs: they go at the end of the cell.
    */
-  private _addOriginalOutputs(
-    cell: CodeCell,
-    outputs: nbformat.IOutput[]
-  ): void {
+  private _addOriginalOutputs(cell: Cell, outputs: nbformat.IOutput[]): void {
     const layout = cell.layout as PanelLayout;
-    const index = layout.widgets.findIndex(
-      widget => widget.node === cell.outputArea.node.parentElement
+    const index = layout.widgets.findIndex(widget =>
+      cell instanceof CodeCell
+        ? widget.node === cell.outputArea.node.parentElement
+        : widget.hasClass('jp-CellFooter')
     );
     if (index === -1) {
       return;

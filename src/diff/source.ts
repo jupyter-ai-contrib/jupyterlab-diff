@@ -77,6 +77,17 @@ export class SourceDiff extends Widget {
   }
 
   /**
+   * The editors of the view: the two sides, or the unified editor.
+   */
+  private get _editors(): EditorView[] {
+    const view = this._view;
+    if (view instanceof MergeView) {
+      return [view.a, view.b];
+    }
+    return view ? [view] : [];
+  }
+
+  /**
    * Dispose of the resources held by the widget.
    */
   dispose(): void {
@@ -90,7 +101,8 @@ export class SourceDiff extends Widget {
   /**
    * Rebuild the view once the languages of both sides are loaded. The unified
    * layout only highlights deleted lines if the language is available when the
-   * editor is built.
+   * editor is built. The user can already be using the editors: they keep
+   * their selection, scroll position and focus.
    */
   private _loadLanguages(): void {
     const { languages, mimeType, originalMimeType } = this._options;
@@ -102,9 +114,24 @@ export class SourceDiff extends Widget {
     }
     Promise.all(pending.map(spec => languages.getLanguage(spec)))
       .then(() => {
-        if (!this.isDisposed) {
-          this._build();
+        if (this.isDisposed) {
+          return;
         }
+        const states = this._editors.map(view => ({
+          selection: view.state.selection,
+          left: view.scrollDOM.scrollLeft,
+          top: view.scrollDOM.scrollTop,
+          focused: view.hasFocus
+        }));
+        this._build();
+        this._editors.forEach((view, index) => {
+          const { selection, left, top, focused } = states[index];
+          view.dispatch({ selection });
+          view.scrollDOM.scrollTo(left, top);
+          if (focused) {
+            view.focus();
+          }
+        });
       })
       .catch(reason => {
         console.error('Failed to load the language of a diff.', reason);
@@ -123,23 +150,46 @@ export class SourceDiff extends Widget {
     this.toggleClass(SPLIT_CLASS, split);
     if (split) {
       const revert = !!options.sharedModel;
+      // The merge view can miss the first measure of a side, for example when
+      // a cell scrolls into view. This leaves an empty band in the other side:
+      // align the two sides again. This is done one time for each side,
+      // because more alignments can alternate without end.
+      const measured = new Set<EditorView>();
+      const align = EditorView.updateListener.of(update => {
+        const view = this._view;
+        if (
+          update.heightChanged &&
+          update.transactions.length === 0 &&
+          view instanceof MergeView &&
+          !measured.has(update.view)
+        ) {
+          measured.add(update.view);
+          view.reconfigure({});
+        }
+      });
       this._view = new MergeView({
         a: {
           doc: options.originalSource,
-          extensions: this._extensions(
-            options.originalSource,
-            options.originalMimeType ?? options.mimeType,
-            this._trans.__('Original version')
-          )
+          extensions: [
+            this._extensions(
+              options.originalSource,
+              options.originalMimeType ?? options.mimeType,
+              this._trans.__('Original version')
+            ),
+            align
+          ]
         },
         b: {
           doc: newSource,
-          extensions: this._extensions(
-            newSource,
-            options.mimeType,
-            this._trans.__('New version'),
-            options.sharedModel
-          )
+          extensions: [
+            this._extensions(
+              newSource,
+              options.mimeType,
+              this._trans.__('New version'),
+              options.sharedModel
+            ),
+            align
+          ]
         },
         parent: this.node,
         revertControls: revert ? 'a-to-b' : undefined,
@@ -155,7 +205,11 @@ export class SourceDiff extends Widget {
         state: EditorState.create({
           doc: newSource,
           extensions: [
-            this._extensions(newSource, options.mimeType),
+            this._extensions(
+              newSource,
+              options.mimeType,
+              this._trans.__('Unified diff')
+            ),
             unifiedMergeView({
               original: options.originalSource,
               gutter: true,
@@ -180,6 +234,21 @@ export class SourceDiff extends Widget {
     button.title = this._trans.__('Revert this change');
     button.setAttribute('aria-label', button.title);
     button.appendChild(undoIcon.element({ tag: 'span', elementSize: 'small' }));
+    // The merge view reverts on mousedown. A click from the keyboard, and from
+    // some assistive technologies, comes without a mousedown.
+    let pressed = false;
+    button.addEventListener('mousedown', () => {
+      pressed = true;
+    });
+    button.addEventListener('keydown', () => {
+      pressed = false;
+    });
+    button.addEventListener('click', () => {
+      if (!pressed) {
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      }
+      pressed = false;
+    });
     return button;
   }
 
@@ -192,7 +261,7 @@ export class SourceDiff extends Widget {
   private _extensions(
     source: string,
     mimeType: string,
-    label?: string,
+    label: string,
     sharedModel?: ISharedText
   ): Extension {
     const { editorConfig, editorExtensions, inline, languages } = this._options;
@@ -221,7 +290,7 @@ export class SourceDiff extends Widget {
       EditorState.phrases.of({
         '$ unchanged lines': this._trans.__('$ unchanged lines')
       }),
-      label ? EditorView.contentAttributes.of({ 'aria-label': label }) : []
+      EditorView.contentAttributes.of({ 'aria-label': label })
     ];
   }
 

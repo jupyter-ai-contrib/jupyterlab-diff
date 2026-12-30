@@ -179,6 +179,10 @@ test.describe('File Diff', () => {
     await expect(diff.locator('.jp-SourceDiff')).not.toHaveClass(
       /jp-mod-split/
     );
+    await expect(diff.locator('.cm-content')).toHaveAttribute(
+      'aria-label',
+      'Unified diff'
+    );
     const deleted = diff.locator('.cm-deletedChunk');
     await expect(deleted.first()).toBeAttached();
     await expect(
@@ -279,6 +283,22 @@ test.describe('File Diff', () => {
     await expect(page.locator('.jp-FileDiff .cm-editor')).toHaveCount(0);
   });
 
+  test('should keep the focus when the language loads', async ({ page }) => {
+    // The language of the file loads after the user clicks in the diff.
+    await page.route(/\.js(\?|$)/, async route => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await openFileDiff(page, { newPath: 'example.rs', diffLayout: 'unified' });
+
+    const content = page.locator('.jp-FileDiff .cm-content');
+    await content.click();
+    await expect(
+      content.locator('.cm-deletedChunk span', { hasText: /^return$/ })
+    ).toBeAttached();
+    await expect(content).toBeFocused();
+  });
+
   test('should scroll with the keyboard', async ({ page }) => {
     // The changes are close together: no line folds.
     const changed = Array.from({ length: 50 }, (value, index) => index * 4);
@@ -291,6 +311,7 @@ test.describe('File Diff', () => {
     await expect(diff).toBeFocused();
     await page.keyboard.press('PageDown');
     await expect.poll(scrollTop).toBeGreaterThan(0);
+    await expect(diff).toHaveCSS('outline-style', 'solid');
 
     // A change with the pointer gives the focus back to the diff.
     await diff.evaluate(node => {

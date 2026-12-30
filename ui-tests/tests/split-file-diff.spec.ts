@@ -194,6 +194,97 @@ test.describe('Split File Diff Extension', () => {
     await expect(page.getByText('Accept All')).toHaveCount(1);
   });
 
+  test('should show one diff when the two commands run together', async ({
+    page
+  }) => {
+    await page.evaluate(
+      async ({ commands, args }) => {
+        await Promise.all(
+          commands.map(command =>
+            window.jupyterapp.commands.execute(command, args)
+          )
+        );
+      },
+      {
+        commands: [UNIFIED_FILE_DIFF_COMMAND, SPLIT_FILE_DIFF_COMMAND],
+        args: { originalSource: ORIGINAL.join('\n'), newSource: NEW.join('\n') }
+      }
+    );
+
+    // The split diff is the only diff: its button closes it.
+    await expect(page.locator('.jp-SplitFileDiff')).toHaveCount(1);
+    await page.getByText('Accept All').click();
+    await expect(page.locator('.jp-SplitFileDiff')).toHaveCount(0);
+    await expect(page.locator('.cm-deletedChunk')).toHaveCount(0);
+    await expect(page.locator(EDITOR_LINES)).toHaveText(NEW);
+  });
+
+  test('should revert a change with the keyboard', async ({ page }) => {
+    await setupFileWithDiff(page);
+
+    const reverts = page.locator('.jp-SplitFileDiff .jp-SourceDiff-revert');
+    await reverts.first().focus();
+    await page.keyboard.press('Enter');
+
+    // The focus stays on the button, which now reverts the next change.
+    await expect(reverts).toHaveCount(1);
+    await expect(reverts).toBeFocused();
+    await expect(page.locator(DIFF_LINES)).toHaveText([
+      ...ORIGINAL.slice(0, -1),
+      'g = 70'
+    ]);
+  });
+
+  test('should keep the focus when the language loads', async ({
+    page,
+    tmpPath
+  }) => {
+    const filePath = `${tmpPath}/example.rs`;
+    await page.contents.uploadContent(ORIGINAL.join('\n'), 'text', filePath);
+    // The language of the file loads after the user starts to type.
+    await page.route(/\.js(\?|$)/, async route => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+
+    await setupFileWithDiff(page, SPLIT_FILE_DIFF_COMMAND, { filePath });
+    await page.locator(DIFF_LINES).first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('1');
+    await expect(
+      page.locator(`${DIFF_LINES} span`, { hasText: /^2$/ }).first()
+    ).toBeAttached();
+    await page.keyboard.type('2');
+
+    await expect(page.locator(DIFF_LINES).first()).toHaveText('a = 1012');
+  });
+
+  for (const command of [SPLIT_FILE_DIFF_COMMAND, UNIFIED_FILE_DIFF_COMMAND]) {
+    test(`should not change a read-only file with ${command}`, async ({
+      page,
+      tmpPath
+    }) => {
+      const filePath = `${tmpPath}/read-only.py`;
+      await page.contents.uploadContent(ORIGINAL.join('\n'), 'text', filePath);
+      await page.route(
+        url => url.pathname.endsWith(`/api/contents/${filePath}`),
+        async route => {
+          const response = await route.fetch();
+          const json = { ...(await response.json()), writable: false };
+          await route.fulfill({ response, json });
+        }
+      );
+
+      await setupFileWithDiff(page, command, { filePath });
+
+      await expect(page.locator(EDITOR_LINES).last()).toHaveText('g = 7');
+      await expect(page.locator('.jp-SplitFileDiff')).toHaveCount(0);
+      await expect(page.activity.getTabLocator('read-only.py')).not.toHaveClass(
+        /jp-mod-dirty/
+      );
+    });
+  }
+
   test('should show one diff after a rename of the file', async ({ page }) => {
     await setupFileWithDiff(page);
 

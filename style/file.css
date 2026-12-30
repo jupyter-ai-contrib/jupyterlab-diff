@@ -11,8 +11,9 @@
 }
 
 /*
- * Focus is only used to scroll the diff with the keyboard.
+ * The focus shows where the keyboard scrolls.
  */
-.jp-FileDiff:focus {
-  outline: none;
+.jp-FileDiff:focus-visible {
+  outline: 1px solid var(--jp-brand-color1);
+  outline-offset: -1px;
 }

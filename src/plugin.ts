@@ -17,7 +17,7 @@ import {
   UnifiedCellDiffManager
 } from './diff/unified-cell';
 import { SplitFileDiffManager } from './diff/split-file';
-import { createUnifiedFileDiff } from './diff/unified-file';
+import { UnifiedFileDiffManager } from './diff/unified-file';
 import {
   CodeMirrorEditor,
   IEditorExtensionRegistry,
@@ -149,6 +149,14 @@ async function findFileEditor(
   }
   await fileEditorWidget?.revealed;
   return fileEditorWidget ?? null;
+}
+
+/**
+ * Whether a file cannot be saved. JupyterLab 4.6 and earlier do not set the
+ * read-only flag of the model for such a file.
+ */
+function isReadOnly(context: DocumentRegistry.Context): boolean {
+  return context.model.readOnly || context.contentsModel?.writable === false;
 }
 
 /**
@@ -542,21 +550,29 @@ const unifiedFileDiffPlugin: JupyterFrontEndPlugin<void> = {
           return;
         }
 
-        // Dispose any existing diff for this file
         const { context } = fileEditorWidget;
+        if (isReadOnly(context)) {
+          console.error(trans.__('The file %1 is read-only', context.path));
+          return;
+        }
+
+        // Dispose any existing diff for this file
         fileDiffs.get(context)?.dispose();
 
-        // Create a new manager
-        const manager = await createUnifiedFileDiff({
-          editor,
-          fileEditorWidget,
-          originalSource,
-          newSource,
-          showActionButtons,
-          allowInlineDiffs,
-          trans
-        });
-        fileDiffs.set(context, manager);
+        // Create the manager without an await, so that another diff command
+        // for this file cannot run before the registration.
+        fileDiffs.set(
+          context,
+          new UnifiedFileDiffManager({
+            editor,
+            fileEditorWidget,
+            originalSource,
+            newSource,
+            showActionButtons,
+            allowInlineDiffs,
+            trans
+          })
+        );
       }
     });
   }
@@ -627,6 +643,11 @@ const splitFileDiffPlugin: JupyterFrontEndPlugin<void> = {
         }
 
         const { context } = fileEditorWidget;
+        if (isReadOnly(context)) {
+          console.error(trans.__('The file %1 is read-only', context.path));
+          return;
+        }
+
         fileDiffs.get(context)?.dispose();
         fileDiffs.set(
           context,

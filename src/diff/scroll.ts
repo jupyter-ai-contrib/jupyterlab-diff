@@ -38,6 +38,8 @@ export function keepScrollPosition(
     atEnd = expected < target - 1;
     // The content can change size once it is shown at its new position.
     if (Math.abs(distance) > 1 && frames-- > 0) {
+      // A resize can come while a frame is pending: keep only one frame.
+      cancelAnimationFrame(frame);
       frame = requestAnimationFrame(correct);
     }
   };

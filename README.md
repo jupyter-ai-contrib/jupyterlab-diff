@@ -55,6 +55,8 @@ These commands show a diff in the cell or the file editor, with buttons to accep
 - `jupyterlab-diff:split-file-diff` - Show file diff using split view (side-by-side comparison) for regular Python files and other text files
 - `jupyterlab-diff:unified-file-diff` - Show file diff using unified view for regular Python files and other text files
 
+The file commands do nothing if the file is read-only.
+
 These commands show a read-only diff in a new tab:
 
 - `jupyterlab-diff:notebook-diff` - Show the diff of two notebooks in a single notebook
