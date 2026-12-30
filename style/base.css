@@ -127,6 +127,12 @@
   background-color: var(--jp-error-color0);
 }
 
+/* Split diff in a file editor */
+.jp-SplitFileDiff {
+  overflow: auto;
+  background: var(--jp-layout-color0);
+}
+
 .jp-DiffRevertButton {
   background: var(--jp-layout-color1);
   padding: 4px 6px;

@@ -1,0 +1,149 @@
+/*
+ * Source diffs, shared by the file diff and the notebook diff
+ */
+
+.jp-SourceDiff,
+.jp-NotebookDiff {
+  --jp-diff-deleted-color: color-mix(
+    in srgb,
+    var(--jp-error-color1) 12%,
+    transparent
+  );
+  --jp-diff-deleted-text-color: color-mix(
+    in srgb,
+    var(--jp-error-color1) 30%,
+    transparent
+  );
+  --jp-diff-inserted-color: color-mix(
+    in srgb,
+    var(--jp-success-color1) 12%,
+    transparent
+  );
+  --jp-diff-inserted-text-color: color-mix(
+    in srgb,
+    var(--jp-success-color1) 30%,
+    transparent
+  );
+}
+
+/*
+ * These selectors use four classes to override the base theme of
+ * @codemirror/merge, which is mounted later.
+ */
+.jp-SourceDiff .cm-editor.cm-merge-a .cm-changedLine,
+.jp-SourceDiff .cm-editor .cm-deletedChunk {
+  background-color: var(--jp-diff-deleted-color);
+}
+
+.jp-SourceDiff .cm-editor .cm-deletedChunk .cm-deletedLine {
+  background-color: transparent;
+}
+
+.jp-SourceDiff .cm-editor.cm-merge-b .cm-changedLine {
+  background-color: var(--jp-diff-inserted-color);
+}
+
+.jp-SourceDiff .cm-editor.cm-merge-a .cm-changedText,
+.jp-SourceDiff .cm-editor .cm-deletedChunk .cm-deletedText {
+  background: var(--jp-diff-deleted-text-color);
+}
+
+.jp-SourceDiff .cm-editor.cm-merge-b .cm-changedText {
+  background: var(--jp-diff-inserted-text-color);
+}
+
+.jp-SourceDiff .cm-editor.cm-merge-a .cm-changedLineGutter,
+.jp-SourceDiff .cm-editor .cm-deletedLineGutter {
+  background: var(--jp-error-color1);
+}
+
+.jp-SourceDiff .cm-editor.cm-merge-b .cm-changedLineGutter {
+  background: var(--jp-success-color1);
+}
+
+/*
+ * The button that reverts a change in a document
+ */
+.jp-SourceDiff .cm-merge-revert .jp-SourceDiff-revert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--jp-code-font-size) * var(--jp-code-line-height));
+  padding: 0;
+  border-radius: 2px;
+}
+
+.jp-SourceDiff .cm-merge-revert .jp-SourceDiff-revert:hover {
+  background-color: var(--jp-layout-color3);
+}
+
+.jp-SourceDiff-revert svg {
+  width: 14px;
+  height: 14px;
+}
+
+.jp-SourceDiff .cm-mergeSpacer {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    var(--jp-border-color3) 4px 5px
+  );
+}
+
+.jp-SourceDiff .cm-mergeViewEditor + .cm-mergeViewEditor {
+  border-left: var(--jp-border-width) solid var(--jp-border-color2);
+}
+
+/*
+ * Folded lines look like the rows of hidden cells. The text is not centered,
+ * because it could be out of view next to long lines.
+ */
+.jp-SourceDiff .cm-editor .cm-collapsedLines,
+.jp-NotebookDiff-hiddenCells::before {
+  padding: 2px 8px;
+  border-top: var(--jp-border-width) dashed var(--jp-border-color2);
+  border-bottom: var(--jp-border-width) dashed var(--jp-border-color2);
+  background: none;
+  color: var(--jp-ui-font-color2);
+  font-family: var(--jp-ui-font-family);
+  font-size: var(--jp-ui-font-size1);
+  text-align: start;
+}
+
+.jp-SourceDiff .cm-editor .cm-collapsedLines::before,
+.jp-SourceDiff .cm-editor .cm-collapsedLines::after {
+  content: none;
+}
+
+.jp-NotebookDiff-info,
+.jp-FileDiff-info {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 16px;
+  padding: 4px 12px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size1);
+  border-bottom: var(--jp-border-width) solid var(--jp-border-color2);
+}
+
+/*
+ * Toolbar items of a diff
+ */
+
+.jp-DiffToolbar-layout {
+  display: flex;
+  align-items: center;
+}
+
+.jp-DiffToolbar-hideUnchanged {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--jp-ui-font-color1);
+  font-size: var(--jp-ui-font-size1);
+}
+
+.jp-DiffToolbar-hideUnchanged input {
+  margin: 0;
+}

@@ -1,0 +1,167 @@
+/*
+ * Notebook diff
+ */
+
+@import url('diff.css');
+
+.jp-NotebookDiff {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.jp-NotebookDiff > .jp-Notebook {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.jp-NotebookDiff .jp-Notebook-footer {
+  display: none;
+}
+
+/*
+ * Focus is only used to scroll the notebook with the keyboard.
+ */
+.jp-NotebookDiff:focus,
+.jp-NotebookDiff .jp-WindowedPanel-outer:focus {
+  outline: none;
+}
+
+/*
+ * A diff has no active or selected cell.
+ */
+.jp-NotebookDiff .jp-Notebook .jp-Cell.jp-mod-active .jp-Collapser {
+  background: transparent;
+}
+
+.jp-NotebookDiff .jp-Notebook .jp-Cell .jp-InputPrompt,
+.jp-NotebookDiff .jp-Notebook .jp-Cell .jp-OutputPrompt {
+  opacity: var(--jp-cell-prompt-not-active-opacity);
+  color: var(--jp-cell-prompt-not-active-font-color);
+}
+
+/*
+ * The source diff replaces the cell editor.
+ */
+.jp-NotebookDiff-cell.jp-mod-sourceDiff
+  .jp-InputArea
+  > .jp-InputArea-editor:not(.jp-SourceDiff) {
+  display: none;
+}
+
+.jp-NotebookDiff .jp-Notebook .jp-NotebookDiff-cell.jp-mod-added,
+.jp-NotebookDiff-cell.jp-mod-outputsChanged > .jp-Cell-outputWrapper {
+  background-color: var(--jp-diff-inserted-color);
+}
+
+.jp-NotebookDiff .jp-Notebook .jp-NotebookDiff-cell.jp-mod-removed,
+.jp-NotebookDiff-originalOutputs {
+  background-color: var(--jp-diff-deleted-color);
+}
+
+/*
+ * Mark the two sides with a border: it stays visible next to an image or an
+ * output with its own background, such as stderr.
+ */
+.jp-NotebookDiff-cell.jp-mod-outputsChanged > .jp-Cell-outputWrapper {
+  border-left: 3px solid var(--jp-success-color1);
+}
+
+/*
+ * Align the original outputs with the new outputs of the cell.
+ */
+.jp-NotebookDiff-originalOutputs {
+  margin-top: 5px;
+  padding-left: var(--jp-cell-collapser-width);
+  border-left: 3px solid var(--jp-error-color1);
+}
+
+/*
+ * Long outputs scroll, so that the next change stays close.
+ */
+.jp-NotebookDiff-originalOutputs,
+.jp-NotebookDiff-cell.jp-mod-outputsChanged > .jp-Cell-outputWrapper {
+  max-height: 40em;
+  overflow: auto;
+}
+
+.jp-NotebookDiff-badges {
+  display: flex;
+  gap: 0;
+  height: auto;
+  padding: 0 0 2px
+    calc(var(--jp-cell-collapser-width) + var(--jp-cell-prompt-width));
+}
+
+.jp-NotebookDiff-badge {
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size1);
+  line-height: 1.5;
+}
+
+.jp-NotebookDiff-badge + .jp-NotebookDiff-badge::before {
+  content: '\00b7';
+  padding: 0 6px;
+}
+
+/*
+ * One row replaces a group of unchanged cells and shows how many there are.
+ */
+.jp-NotebookDiff .jp-Notebook .jp-NotebookDiff-hiddenCells {
+  padding: 0;
+}
+
+.jp-NotebookDiff-hiddenCells > * {
+  display: none;
+}
+
+.jp-NotebookDiff .jp-NotebookDiff-hiddenCells::before {
+  content: attr(data-diff-hidden);
+  display: block;
+  margin: 4px 0;
+  padding-left: calc(
+    var(--jp-cell-collapser-width) + var(--jp-cell-prompt-width) + 8px
+  );
+}
+
+/*
+ * In the split layout, changed outputs are in two columns, below the two
+ * halves of the source.
+ */
+.jp-NotebookDiff.jp-mod-split .jp-NotebookDiff-cell.jp-mod-outputsChanged {
+  display: grid;
+  grid-template-columns:
+    var(--jp-cell-collapser-width) var(--jp-cell-prompt-width)
+    minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.jp-NotebookDiff.jp-mod-split .jp-NotebookDiff-cell.jp-mod-outputsChanged > * {
+  grid-column: 1 / -1;
+}
+
+.jp-NotebookDiff.jp-mod-split
+  .jp-mod-outputsChanged
+  > .jp-NotebookDiff-originalOutputs {
+  grid-column: 3;
+  padding-left: 0;
+}
+
+.jp-NotebookDiff.jp-mod-split .jp-mod-outputsChanged > .jp-Cell-outputWrapper {
+  grid-column: 4;
+  margin-top: 5px;
+}
+
+/*
+ * Hide the wrapper of a side without outputs: the grid would stretch it.
+ */
+.jp-NotebookDiff.jp-mod-split
+  .jp-mod-outputsChanged.jp-mod-noOutputs
+  > .jp-Cell-outputWrapper {
+  display: none;
+}
+
+.jp-NotebookDiff.jp-mod-split .jp-mod-outputsChanged .jp-OutputPrompt,
+.jp-NotebookDiff.jp-mod-split .jp-mod-outputsChanged .jp-OutputCollapser {
+  display: none;
+}
