@@ -1,6 +1,7 @@
 import { CodeMirrorEditor } from '@jupyterlab/codemirror';
 import { EditorView } from '@codemirror/view';
 import { Compartment } from '@codemirror/state';
+import { getChunks, getOriginalDoc } from '@codemirror/merge';
 import { TranslationBundle } from '@jupyterlab/translation';
 import { ToolbarButton } from '@jupyterlab/ui-components';
 import { applyDiff } from './utils';
@@ -146,9 +147,13 @@ export abstract class BaseUnifiedDiffManager {
   }
 
   /**
-   * Reject all changes
+   * Reject all remaining changes
    */
   public rejectAll(): void {
+    const state = this._getEditorView()?.state;
+    if (state && getChunks(state)) {
+      this._originalSource = getOriginalDoc(state).toString();
+    }
     const sharedModel = this.getSharedModel();
     sharedModel.setSource(this.originalSource);
     this.deactivate();
