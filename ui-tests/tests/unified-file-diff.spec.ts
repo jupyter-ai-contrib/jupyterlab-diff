@@ -96,6 +96,34 @@ test.describe('Unified File Diff Extension', () => {
     expect(fileContent).toBe(originalSource);
   });
 
+  test('should preserve an accepted hunk when rejecting the remaining changes', async ({
+    page
+  }) => {
+    const originalSource = `top = 1
+b = 2
+c = 3
+d = 4
+e = 5
+f = 6
+g = 7
+bottom = 8`;
+    const acceptedSource = originalSource.replace('top = 1', 'top = 10');
+    const newSource = acceptedSource.replace('bottom = 8', 'bottom = 80');
+
+    await setupFileWithUnifiedDiff(page, originalSource, newSource);
+
+    const acceptHunkButtons = page.locator(
+      '.cm-chunkButtons .jp-merge-accept-button'
+    );
+    await expect(acceptHunkButtons).toHaveCount(2);
+    await acceptHunkButtons.first().click();
+    await expect(acceptHunkButtons).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Reject All' }).click();
+
+    expect(await getFileContent(page)).toBe(acceptedSource);
+  });
+
   test('should handle an inserted file', async ({ page }) => {
     const originalSource = '';
     const newSource = `def add(a, b):
