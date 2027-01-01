@@ -533,7 +533,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jupyterlab/apputils@npm:^4.4.3, @jupyterlab/apputils@npm:^4.5.9":
+"@jupyterlab/apputils@npm:^4.0.0, @jupyterlab/apputils@npm:^4.4.3, @jupyterlab/apputils@npm:^4.5.9":
   version: 4.5.9
   resolution: "@jupyterlab/apputils@npm:4.5.9"
   dependencies:
@@ -3340,6 +3340,7 @@ __metadata:
     "@jupyter/builder": ^1.0.2
     "@jupyter/ydoc": ^3.1.0 || ^4.0.0
     "@jupyterlab/application": ^4.0.0
+    "@jupyterlab/apputils": ^4.0.0
     "@jupyterlab/cells": ^4.0.0
     "@jupyterlab/codeeditor": ^4.0.0
     "@jupyterlab/codemirror": ^4.4.7

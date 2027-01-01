@@ -2,9 +2,14 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
+import { showErrorMessage } from '@jupyterlab/apputils';
 import { ICellModel } from '@jupyterlab/cells';
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
-import { ITranslator, nullTranslator } from '@jupyterlab/translation';
+import {
+  ITranslator,
+  nullTranslator,
+  TranslationBundle
+} from '@jupyterlab/translation';
 import { FileEditor, IEditorTracker } from '@jupyterlab/fileeditor';
 import { ICellFooterTracker } from 'jupyterlab-cell-input-footer';
 import { IDocumentWidget } from '@jupyterlab/docregistry';
@@ -62,6 +67,44 @@ export function findCell(
   }
 
   return cell ?? null;
+}
+
+async function openNotebook(
+  app: JupyterFrontEnd,
+  notebookPath: string,
+  trans: TranslationBundle
+): Promise<NotebookPanel | null> {
+  try {
+    const notebook = await app.commands.execute('docmanager:open', {
+      path: notebookPath,
+      factory: 'Notebook'
+    });
+    if (!(notebook instanceof NotebookPanel)) {
+      throw new Error(
+        trans.__('No notebook editor is available for this path.')
+      );
+    }
+
+    if (notebook.isDisposed) {
+      return null;
+    }
+
+    // JupyterLab may close a failed document before its reveal promise settles.
+    await new Promise<void>((resolve, reject) => {
+      const onDisposed = () => resolve();
+      notebook.disposed.connect(onDisposed);
+      void notebook.revealed.then(resolve, reject).finally(() => {
+        notebook.disposed.disconnect(onDisposed);
+      });
+    });
+    return notebook.isDisposed ? null : notebook;
+  } catch (error) {
+    void showErrorMessage(
+      trans.__('Could not open notebook "%1"', notebookPath),
+      error instanceof Error ? error.message : String(error)
+    );
+    return null;
+  }
 }
 
 /**
@@ -268,7 +311,9 @@ const unifiedCellDiffPlugin: JupyterFrontEndPlugin<void> = {
             },
             notebookPath: {
               type: 'string',
-              description: trans.__('Path to the notebook containing the cell')
+              description: trans.__(
+                'Path of the notebook to open. Defaults to the current notebook.'
+              )
             }
           },
           required: ['originalSource', 'newSource']
@@ -292,32 +337,47 @@ const unifiedCellDiffPlugin: JupyterFrontEndPlugin<void> = {
           return;
         }
 
-        const currentNotebook = findNotebook(notebookTracker, notebookPath);
+        const currentNotebook =
+          notebookPath === undefined
+            ? notebookTracker.currentWidget
+            : await openNotebook(app, notebookPath, trans);
         if (!currentNotebook) {
           return;
         }
 
-        const cell = findCell(currentNotebook, cellId);
-        if (!cell) {
-          console.error(
+        const notebook = currentNotebook.content;
+        const cellWidget =
+          cellId === undefined
+            ? notebook.activeCell
+            : notebook.widgets.find(widget => widget.model.id === cellId);
+        if (!cellWidget) {
+          void showErrorMessage(
             trans.__(
-              'Missing required arguments: cellId (or no active cell found)'
-            )
+              'Could not show cell diff in "%1"',
+              currentNotebook.context.path
+            ),
+            cellId === undefined
+              ? trans.__('No active cell found.')
+              : trans.__('Cell with ID "%1" was not found.', cellId)
           );
           return;
         }
 
-        // Get the cell widget that corresponds to the found cell
-        const cellWidget = currentNotebook.content.widgets.find(
-          widget => widget.model.id === cell.id
-        );
-        if (!cellWidget || !cellWidget.editor) {
-          console.error(trans.__('No editor found for cell %1', cell.id));
+        if (cellWidget.isPlaceholder()) {
+          await notebook.scrollToCell(cellWidget);
+          if (cellWidget.isDisposed) {
+            return;
+          }
+        }
+        const { editor } = cellWidget;
+        const targetCellId = cellWidget.model.id;
+        if (!editor) {
+          console.error(trans.__('No editor found for cell %1', targetCellId));
           return;
         }
 
         // Dispose any existing manager for this cell
-        const existingManager = cellDiffManagers.get(cell.id);
+        const existingManager = cellDiffManagers.get(targetCellId);
         if (existingManager && !existingManager.isDisposed) {
           existingManager.dispose();
         }
@@ -325,7 +385,7 @@ const unifiedCellDiffPlugin: JupyterFrontEndPlugin<void> = {
         // Create a new manager
         const manager = await createUnifiedCellDiffView({
           cell: cellWidget,
-          editor: cellWidget.editor as CodeMirrorEditor,
+          editor: editor as CodeMirrorEditor,
           cellFooterTracker,
           originalSource,
           newSource,
@@ -333,7 +393,7 @@ const unifiedCellDiffPlugin: JupyterFrontEndPlugin<void> = {
           allowInlineDiffs,
           trans
         });
-        cellDiffManagers.set(cell.id, manager);
+        cellDiffManagers.set(targetCellId, manager);
 
         registerCellManager(currentNotebook.id, manager);
       }
