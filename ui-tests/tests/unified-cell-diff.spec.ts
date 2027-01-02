@@ -236,6 +236,104 @@ test.describe('Unified Cell Diff Extension', () => {
     await expect(firstCell.locator('.jp-cellfooter-toolbar')).toBeVisible();
   });
 
+  test('should open the notebook at notebookPath and diff the requested cell', async ({
+    page,
+    tmpPath
+  }) => {
+    const notebookName = 'diff-target.ipynb';
+    const notebookPath = `${tmpPath}/${notebookName}`;
+    const originalSource = 'x = 1';
+    const newSource = 'x = 2';
+    const cells = [
+      { id: 'first-cell', source: 'keep = 0' },
+      { id: 'target-cell', source: originalSource }
+    ].map(cell => ({
+      ...cell,
+      cell_type: 'code',
+      execution_count: null,
+      metadata: {},
+      outputs: []
+    }));
+    const notebook = {
+      cells,
+      metadata: {
+        kernelspec: {
+          name: 'python3',
+          display_name: 'Python 3',
+          language: 'python'
+        }
+      },
+      nbformat: 4,
+      nbformat_minor: 5
+    };
+    expect(
+      await page.contents.uploadContent(
+        JSON.stringify(notebook),
+        'text',
+        notebookPath
+      )
+    ).toBe(true);
+    const notebookTab = page.getByRole('tab', { name: notebookName });
+    await expect(notebookTab).toHaveCount(0);
+
+    await page.evaluate(
+      async ({ command, notebookPath, originalSource, newSource }) => {
+        await window.jupyterapp.commands.execute(command, {
+          notebookPath,
+          cellId: 'target-cell',
+          originalSource,
+          newSource
+        });
+      },
+      {
+        command: UNIFIED_CELL_DIFF_COMMAND,
+        notebookPath,
+        originalSource,
+        newSource
+      }
+    );
+
+    await expect(notebookTab).toBeVisible();
+    await expect(page.locator('.jp-Cell').nth(1)).toHaveClass(
+      /jp-unified-diff-cell/
+    );
+    const sources = await page.evaluate(() => {
+      const panel = window.jupyterapp.shell.currentWidget as NotebookPanel;
+      return panel.content.widgets.map(widget =>
+        widget.model.sharedModel.getSource()
+      );
+    });
+    expect(sources).toEqual(['keep = 0', newSource]);
+  });
+
+  test('should show an error when notebookPath cannot be opened', async ({
+    page,
+    tmpPath
+  }) => {
+    const originalSource = 'x = 1';
+    const notebookPath = `${tmpPath}/missing.ipynb`;
+    await page.notebook.createNew();
+    await page.notebook.setCell(0, 'code', originalSource);
+
+    await page.evaluate(
+      async ({ command, notebookPath, originalSource }) => {
+        await window.jupyterapp.commands.execute(command, {
+          notebookPath,
+          originalSource,
+          newSource: 'x = 99'
+        });
+      },
+      { command: UNIFIED_CELL_DIFF_COMMAND, notebookPath, originalSource }
+    );
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(
+      `Could not open notebook "${notebookPath}"`
+    );
+    expect(await getCellContent(page)).toBe(originalSource);
+    await expect(page.locator('.jp-unified-diff-cell')).toHaveCount(0);
+  });
+
   test('should reject missing diff sources', async ({ page }) => {
     await page.notebook.createNew();
 
